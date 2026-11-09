@@ -4,6 +4,16 @@ A focused room-booking app for the New York office. Pick a time, choose an avail
 
 This repository is the standalone **Next.js + PostgreSQL** version for Vercel. It uses Google work-account sign-in. The existing ChatGPT-hosted app remains a separate deployment; its bookings and login identities are not copied here.
 
+## Interactive demo
+
+Open **/demo** for a self-contained sample workspace. No sign-in, database, or Google configuration is needed to try this route. It contains 18 illustrative rooms, a populated sample workday, booking, editing, cancellation, check-in, early release, and invitation previews.
+
+The clock stays at 10:15 AM New York time on the current or next weekday. Demo changes are saved only in the current browser tab and can be cleared with Reset demo. Demo actions never call the real booking API, send invitations, or change calendars. Use sample email addresses when presenting.
+
+The responsive interface includes room recommendations, next available times, availability filtering, and a booking sheet on phones. The demo is a working product preview; company rollout still requires the real room inventory, approved access, and Google Calendar synchronization. App Store distribution is a separate release.
+
+Run the demo logic checks with `node scripts/verify-demo.mjs`.
+
 ## What works
 
 - All dates and schedules use **America/New_York**: EST in winter, EDT in summer.

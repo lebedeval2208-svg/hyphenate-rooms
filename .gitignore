@@ -7,3 +7,5 @@ next-env.d.ts
 .vercel/
 work/
 .DS_Store
+
+.sites-runtime/

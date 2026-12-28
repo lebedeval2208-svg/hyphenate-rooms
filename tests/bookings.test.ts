@@ -21,7 +21,7 @@ test('real PostgreSQL booking lifecycle and concurrent requests', async () => {
   const previous=process.env.DATABASE_URL;
   const now=atTime('2026-11-02',480),start=atTime('2026-11-02',600);
   const users=[{userId:'alice',email:'alice@example.com'},{userId:'bob',email:'bob@example.com'}];
-  const slot={room:'fern',start,end:start+1800000,people:2,title:'Private review',invitees:['Guest@EXAMPLE.com']};
+  const slot={room:'akashi-kaikyo',start,end:start+1800000,people:2,title:'Private review',invitees:['Guest@EXAMPLE.com']};
   const write=(user:typeof users[number],body:unknown,editing=false,time=now)=>withDatabase(db=>mutateBooking(db,user,body,editing,time),true);
   let started=false;
   try {
@@ -36,14 +36,14 @@ test('real PostgreSQL booking lifecycle and concurrent requests', async () => {
     const saved=(results[winner] as PromiseFulfilledResult<{id?:string;invitees?:string[]}>).value;
     const id=saved.id!;
     assert.deepEqual(saved.invitees,['guest@example.com']);
-    await assert.rejects(write(user,{...slot,room:'grove'}),e=>e instanceof BookingError&&e.status===409);
+    await assert.rejects(write(user,{...slot,room:'si-o-se-pol'}),e=>e instanceof BookingError&&e.status===409);
     const otherView=await withDatabase(db=>listBookings(db,other.userId,'2026-11-02',now));
     assert.equal(otherView.bookings[0].title,'Reserved');
     assert.equal('invitees' in otherView.bookings[0],false);
     await assert.rejects(write(other,{id,action:'cancel'},true),e=>e instanceof BookingError&&e.status===404);
     await assert.rejects(write(user,{id,action:'checkin'},true),e=>e instanceof BookingError&&e.status===409);
-    await assert.rejects(write(other,{...slot,room:'nook',people:2}),e=>e instanceof BookingError&&e.status===400);
-    await assert.rejects(write(other,{...slot,room:'grove',invitees:['bad']}),e=>e instanceof BookingError&&e.status===400);
+    await assert.rejects(write(other,{...slot,room:'infinity',people:2}),e=>e instanceof BookingError&&e.status===400);
+    await assert.rejects(write(other,{...slot,room:'si-o-se-pol',invitees:['bad']}),e=>e instanceof BookingError&&e.status===400);
     const next={...slot,start:slot.end,end:slot.end+1800000};
     const adjacent=await write(other,next);
     await assert.rejects(write(user,{...next,id,action:'edit'},true),e=>e instanceof BookingError&&e.status===409);

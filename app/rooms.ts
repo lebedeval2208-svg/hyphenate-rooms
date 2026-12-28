@@ -1,24 +1,149 @@
-export type Room={id:string;name:string;capacity:number;floor:number;zone:string;type:string;video:boolean;board:boolean;accessible:boolean;note:string};
-export const ROOMS:Room[]=[
- ['cove','Cove',2,1,'East','Focus room',true,false,true,'A quiet corner for a call or a conversation.'],
- ['nook','Nook',1,1,'East','Phone booth',false,false,false,'Your own space to dial in and focus.'],
- ['alcove','Alcove',2,1,'East','Focus room',true,false,true,'Tucked away from the bustle of the office.'],
- ['fern','Fern',4,1,'South','Meeting room',true,true,true,'Room for a small team and a big idea.'],
- ['grove','Grove',6,1,'South','Meeting room',true,true,true,'A comfortable place to get everyone aligned.'],
- ['cedar','Cedar',8,1,'West','Meeting room',true,true,true,'A generous table for collaborative work.'],
- ['moss','Moss',1,1,'West','Phone booth',false,false,false,'A little breathing room between meetings.'],
- ['willow','Willow',4,1,'West','Meeting room',true,true,true,'Bright, simple, and ready for your next session.'],
- ['atrium','Atrium',12,1,'North','Boardroom',true,true,true,'Bring the whole team together.'],
- ['nest','Nest',1,2,'East','Phone booth',false,false,false,'A compact retreat for solo calls.'],
- ['perch','Perch',2,2,'East','Focus room',true,false,true,'A quiet spot above the everyday.'],
- ['birch','Birch',4,2,'South','Meeting room',true,true,true,'Space to think through the details.'],
- ['sage','Sage',4,2,'South','Meeting room',true,true,true,'A calm setting for thoughtful conversations.'],
- ['juniper','Juniper',6,2,'West','Meeting room',true,true,true,'A shared space for fresh perspectives.'],
- ['oak','Oak',8,2,'West','Meeting room',true,true,true,'Settle in and work things out together.'],
- ['haven','Haven',2,2,'North','Focus room',true,false,true,'A peaceful place for your next call.'],
- ['summit','Summit',16,2,'North','Boardroom',true,true,true,'The big table for the bigger picture.'],
- ['echo','Echo',1,2,'North','Phone booth',false,false,false,'Close the door. Get into your flow.'],
-].map(r=>({id:r[0],name:r[1],capacity:r[2],floor:r[3],zone:r[4],type:r[5],video:r[6],board:r[7],accessible:r[8],note:r[9]} as Room));
+type Layout = 'long' | 'round' | 'single' | 'duo' | 'lounge';
+type Space = {
+  id:string; name:string; capacity:number; zone:string; layout:Layout;
+  bridge:{location:string; description:string; source:string};
+};
+export type Room = Space & {floor:number; type:string; isPod:boolean};
+export const FLOOR = 9;
+const spaceTypes = {long:'Conference room',round:'Meeting room',single:'Phone booth',duo:'Meeting pod',lounge:'Lounge'};
+// Suggested names in plan order. Pod and lounge seating estimates are provisional.
+const inventory:Space[] = [
+  {
+    "id": "brooklyn",
+    "name": "Brooklyn Bridge",
+    "layout": "long",
+    "capacity": 10,
+    "zone": "Window row 1",
+    "bridge": {
+      "location": "New York, USA",
+      "description": "Stone towers and steel cables connect Manhattan and Brooklyn.",
+      "source": "https://www.nyc.gov/html/dot/html/infrastructure/brooklyn-bridge.shtml"
+    }
+  },
+  {
+    "id": "golden-gate",
+    "name": "Golden Gate Bridge",
+    "layout": "long",
+    "capacity": 10,
+    "zone": "Window row 2",
+    "bridge": {
+      "location": "San Francisco, USA",
+      "description": "An orange suspension bridge spanning the Golden Gate Strait.",
+      "source": "https://www.goldengate.org/bridge/history-research/statistics-data/faqs/"
+    }
+  },
+  {
+    "id": "tower",
+    "name": "Tower Bridge",
+    "layout": "long",
+    "capacity": 10,
+    "zone": "Window row 3",
+    "bridge": {
+      "location": "London, UK",
+      "description": "A Thames crossing that lifts to let ships through.",
+      "source": "https://www.towerbridge.org.uk/stories/why-does-tower-bridge-open"
+    }
+  },
+  {
+    "id": "rialto",
+    "name": "Rialto Bridge",
+    "layout": "long",
+    "capacity": 10,
+    "zone": "Window row 4",
+    "bridge": {
+      "location": "Venice, Italy",
+      "description": "A stone arch crossing the Grand Canal at Rialto.",
+      "source": "https://www.veneziaunica.it/en/things-to-do-in-venice/monuments-and-theatres/rialto-bridge"
+    }
+  },
+  {
+    "id": "akashi-kaikyo",
+    "name": "Akashi-Kaikyo Bridge",
+    "layout": "round",
+    "capacity": 6,
+    "zone": "Round table 1",
+    "bridge": {
+      "location": "Kobe–Awaji, Japan",
+      "description": "A sweeping suspension bridge connecting Kobe and Awaji Island.",
+      "source": "https://www.japan.travel/en/spot/1049/"
+    }
+  },
+  {
+    "id": "si-o-se-pol",
+    "name": "Si-o-se Pol Bridge",
+    "layout": "round",
+    "capacity": 6,
+    "zone": "Round table 2",
+    "bridge": {
+      "location": "Isfahan, Iran",
+      "description": "Thirty-three arches carry a historic crossing over the Zayanderud.",
+      "source": "https://visitiran.ir/en/attraction/si-o-se-pol"
+    }
+  },
+  {
+    "id": "infinity",
+    "name": "Infinity Bridge",
+    "layout": "single",
+    "capacity": 1,
+    "zone": "Solo booth A",
+    "bridge": {
+      "location": "Stockton-on-Tees, UK",
+      "description": "Two asymmetric arches carry a footbridge over the River Tees.",
+      "source": "https://expedition.uk.com/project/infinity-bridge/"
+    }
+  },
+  {
+    "id": "liberty",
+    "name": "Liberty Bridge",
+    "layout": "duo",
+    "capacity": 2,
+    "zone": "Shared pod",
+    "bridge": {
+      "location": "Budapest, Hungary",
+      "description": "A green iron bridge joining Buda and Pest across the Danube.",
+      "source": "https://www.budapestinfo.hu/en/bridges-of-budapest-iconic-crossings-in-the-heart-of-the-city"
+    }
+  },
+  {
+    "id": "millau",
+    "name": "Millau Bridge",
+    "layout": "single",
+    "capacity": 1,
+    "zone": "Solo booth B",
+    "bridge": {
+      "location": "Millau, France",
+      "description": "The Millau Viaduct carries a slender roadway above the Tarn valley.",
+      "source": "https://www.explore-millau.com/en/the-must-haves/millau-viaduct/"
+    }
+  },
+  {
+    "id": "millennium",
+    "name": "Millennium Bridge",
+    "layout": "lounge",
+    "capacity": 4,
+    "zone": "Corner near Brooklyn",
+    "bridge": {
+      "location": "London, UK",
+      "description": "A pedestrian link between St Paul’s Cathedral and Tate Modern.",
+      "source": "https://www.citybridgefoundation.org.uk/what-we-do/bridges"
+    }
+  },
+  {
+    "id": "bixby",
+    "name": "Bixby Bridge",
+    "layout": "lounge",
+    "capacity": 4,
+    "zone": "Beside Akashi-Kaikyo",
+    "bridge": {
+      "location": "Big Sur, USA",
+      "description": "A single concrete arch spans a canyon on the California coast.",
+      "source": "https://www.visitcalifornia.com/experience/bixby-bridge/"
+    }
+  }
+];
+export const ROOMS:Room[] = inventory.map(r=>({...r,floor:FLOOR,type:spaceTypes[r.layout],isPod:r.layout==='single'||r.layout==='duo'}));
+export const MAX_SEATS = Math.max(...ROOMS.map(r=>r.capacity));
+export const DEFAULT_ROOM = ROOMS.find(r=>r.layout==='single') ?? ROOMS[0];
 export const TZ='America/New_York';
 export function dayOf(ms:number){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).format(ms);}
 export function minuteOf(ms:number){const p=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(ms);return Number(p.find(x=>x.type==='hour')?.value)*60+Number(p.find(x=>x.type==='minute')?.value);}

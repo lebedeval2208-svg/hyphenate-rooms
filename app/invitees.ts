@@ -16,7 +16,7 @@ export function parseInvitees(text:string):string[]{return normalizeInvitees(tex
 export function googleCalendarUrl(b:Booking):string{
  const room=ROOMS.find(r=>r.id===b.room);if(!room)throw new Error('Room not found.');
  const iso=(v:number)=>new Date(v).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
- const query=new URLSearchParams({action:'TEMPLATE',text:b.title,dates:`${iso(b.start)}/${iso(b.end)}`,ctz:TZ,stz:TZ,etz:TZ,location:`${room.name} · Floor ${room.floor}, ${room.zone} wing · Hyphenate, New York`,details:`Room reservation: ${b.id}\nThe room is booked in Hyphenate Rooms. The organizer should check in there within 10 minutes of the start.\nIf plans change, update both this event and the room reservation.`,add:normalizeInvitees(b.invitees||[]).join(','),crm:'BUSY'});
+ const query=new URLSearchParams({action:'TEMPLATE',text:b.title,dates:`${iso(b.start)}/${iso(b.end)}`,ctz:TZ,stz:TZ,etz:TZ,location:`${room.name} · Floor ${room.floor}, ${room.zone} · Hyphenate, New York`,details:`Room reservation: ${b.id}\nThe room is booked in Hyphenate Rooms. The organizer should check in there within 10 minutes of the start.\nIf plans change, update both this event and the room reservation.`,add:normalizeInvitees(b.invitees||[]).join(','),crm:'BUSY'});
  return 'https://calendar.google.com/calendar/r/eventedit?'+query.toString();
 }
 

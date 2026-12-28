@@ -17,7 +17,7 @@ test('invitees normalize, deduplicate and reject invalid or oversized lists', ()
   for(const emails of [['bad'],['a@example.com\r\nBcc: x@example.com'],Array.from({length:51},(_,i)=>'a'+i+'@example.com')])assert.throws(()=>normalizeInvitees(emails));
 });
 test('calendar handoff contains guests and correct absolute times', () => {
-  const url=new URL(googleCalendarUrl({id:'test',room:'fern',name:'You',people:2,checked:0,status:'active',mine:true,title:'Review & discuss',start:atTime('2026-11-02',540),end:atTime('2026-11-02',570),invitees:['alice@example.com']}));
+  const url=new URL(googleCalendarUrl({id:'test',room:'akashi-kaikyo',name:'You',people:2,checked:0,status:'active',mine:true,title:'Review & discuss',start:atTime('2026-11-02',540),end:atTime('2026-11-02',570),invitees:['alice@example.com']}));
   assert.equal(url.searchParams.get('dates'),'20261102T140000Z/20261102T143000Z');
   assert.equal(url.searchParams.get('ctz'),'America/New_York');
   assert.equal(url.searchParams.get('add'),'alice@example.com');

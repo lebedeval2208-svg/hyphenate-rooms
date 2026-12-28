@@ -17,3 +17,6 @@
  main{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 }
 .signin-page{min-height:100dvh;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
+.signin-bar{font-size:.86rem;color:#6b4a33}
+.signin-bar a{min-height:44px}
+.mobile-booking-bar:disabled{opacity:1;background:#b9a5a0;color:#fff}

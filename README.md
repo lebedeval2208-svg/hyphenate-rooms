@@ -1,18 +1,26 @@
 # Hyphenate Rooms
 
-A focused room-booking app for the New York office. Pick a time, choose an available room, and book. Includes 18 editable sample rooms, capacity and equipment filters, a daily schedule, favorites, check-in, early release, and invitees.
+A focused room-booking app for the New York office. Pick a time, choose an available room, and book. Includes the 11 Floor 9 spaces, a floor plan, capacity and layout filters, a daily schedule, favorites, check-in, early release, and invitees.
 
 This repository is the standalone **Next.js + PostgreSQL** version for Vercel. It uses Google work-account sign-in. The existing ChatGPT-hosted app remains a separate deployment; its bookings and login identities are not copied here.
 
 ## Interactive demo
 
-Open **/demo** for a self-contained sample workspace. No sign-in, database, or Google configuration is needed to try this route. It contains 18 illustrative rooms, a populated sample workday, booking, editing, cancellation, check-in, early release, and invitation previews.
+Open **/demo** for a self-contained sample workspace. No sign-in, database, or Google configuration is needed to try this route. It contains the Floor 9 rooms, a populated sample workday, booking, editing, cancellation, check-in, early release, and invitation previews.
 
 The clock stays at 10:15 AM New York time on the current or next weekday. Demo changes are saved only in the current browser tab and can be cleared with Reset demo. Demo actions never call the real booking API, send invitations, or change calendars. Use sample email addresses when presenting.
 
 The responsive interface includes room recommendations, next available times, availability filtering, and a booking sheet on phones. The demo is a working product preview; company rollout still requires the real room inventory, approved access, and Google Calendar synchronization. App Store distribution is a separate release.
 
 Run the demo logic checks with `node scripts/verify-demo.mjs`.
+
+## Install on a phone
+
+Rooms is an installable web app. It needs no app store or developer account. Send staff to **/install** for iPhone and Android steps.
+
+- It must be served over HTTPS. Vercel does this.
+- `public/sw.js` only shows an offline page when a page can't load. It never stores pages, scripts or bookings.
+- Before rollout, test Google sign-in and the calendar file from the installed app on a real iPhone and Android phone.
 
 ## What works
 
@@ -102,13 +110,13 @@ The embedded database package needs its normal post-install script to create loc
 
 ## Customize the office
 
-Edit `app/rooms.ts` to set real room names, capacities, floors, equipment, accessibility, and descriptions. The initial 18 rooms are sample inventory. Update the two floor labels and office copy in `app/rooms-app.tsx` if the actual office differs.
+Edit `app/rooms.ts` to set real room names, capacities, floors, equipment, accessibility, and descriptions. Room names are suggestions and pod and lounge seat counts are estimates: confirm them before launch. If you add or move a room, update its position in `app/floor-plan.tsx`.
 
 ## Operations and limits
 
 - Each write takes the same short PostgreSQL advisory lock. This is a simple, safe choice for approximately 100 employees; future direct database writers must respect that lock.
 - Reservation expiry is computed on reads/writes, so no scheduled job is required.
-- JWT sessions expire after eight hours. Removing a domain or email from the allowlist also invalidates access on subsequent requests.
+- Sign-in lasts 30 days on each device. Removing a domain or email from the allowlist also invalidates access on subsequent requests.
 - The app does not store Google access or refresh tokens.
 - Set your database provider's backup and retention policy before team rollout.
 - Existing bookings on the ChatGPT-hosted app require a deliberate data migration and user identity mapping if you need to preserve them on Vercel.

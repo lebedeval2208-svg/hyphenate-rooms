@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ArrowRight,ArrowUpRight,CalendarDays,Check,CheckCircle2,ChevronLeft,ChevronRight,Clock3,DoorOpen,Headphones,LayoutGrid,MapPin,Monitor,Plus,Search,SlidersHorizontal,Star,Users,Video,Wifi,X,PanelTop,CalendarCheck,Info,Accessibility,ArrowDownToLine,UserPlus,Mail} from 'lucide-react';
 import {googleCalendarSignInUrl,normalizeInvitees,parseInvitees} from './invitees';
 import {DEMO_USER,DEMO_STORAGE_KEY,demoTime,demoSchedule,readDemoChanges,saveDemoChanges,changeDemoBooking} from './demo-bookings';
-import {nextAvailable} from './availability';
+import {nextAvailable,defaultSlot} from './availability';
 import {ROOMS,MAX_SEATS,DEFAULT_ROOM,FLOOR,TZ,Room,Booking,roomById,active,dayOf,minuteOf,atTime,clock,dateLabel,addDay} from './rooms';
 type User={name:string;id:string}|null;
 import FloorPlan from './floor-plan';
@@ -19,8 +19,6 @@ function exportCalendar(b:Booking,demo:boolean){
 export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:User;demo?:boolean;signOut?:()=>Promise<void>}){
  const user=demo?DEMO_USER:signedInUser;
  const online=useOnline(),offline=!demo&&!online;
- // Set when room status can't be known, so nothing is shown as available.
- const unknown=!user?'Sign in to check':offline?'Offline':'';
  const [expired,setExpired]=useState(false);
  const demoChanges=useRef<Booking[]>([]);
  const [explicitChoice,setExplicitChoice]=useState(false);
@@ -28,6 +26,12 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
  const [now,setNow]=useState(0),[date,setDate]=useState(''),[rawStart,setStart]=useState(540),[duration,setDuration]=useState(30),[people,setPeople]=useState(1),[kind,setKind]=useState('All'),[shape,setShape]=useState('any'),[query,setQuery]=useState(''),[favOnly,setFavOnly]=useState(false),[favs,setFavs]=useState<string[]>([]),[view,setView]=useState('find'),[selected,setSelected]=useState(DEFAULT_ROOM.id),[bookings,setBookings]=useState<Booking[]>([]),[loading,setLoading]=useState(true),[syncError,setSyncError]=useState(''),[error,setError]=useState(''),[title,setTitle]=useState(''),[busy,setBusy]=useState(false),[toast,setToast]=useState(''),[dialog,setDialog]=useState(''),[editId,setEditId]=useState<string|null>(null),[success,setSuccess]=useState<Booking|null>(null),[pendingCancel,setPendingCancel]=useState<Booking|null>(null);
  const [invitees,setInvitees]=useState<string[]>([]),[inviteDraft,setInviteDraft]=useState(''),[inviteError,setInviteError]=useState(''),[inviteOpen,setInviteOpen]=useState(false),[inviteBooking,setInviteBooking]=useState<Booking|null>(null),[successWasEdit,setSuccessWasEdit]=useState(false);
  const start=rawStart===-1?minuteOf(now):rawStart;
+ const needsSignIn=!user||expired;
+ // Set when room status can't be known, so nothing is shown as available.
+ const unknown=needsSignIn?'Sign in to check':offline?'Offline':syncError?'Can’t check':'';
+ const slot=defaultSlot(now);
+ const applySlot=(s=slot)=>{setDate(s.date);setStart(s.start);setDateDraft(null);setTimeDraft(null);};
+ const started=(b:Booking)=>b.start<=now;
  const dialogRef=useRef<HTMLDialogElement>(null),requestSeq=useRef(0);
  const room=ROOMS.find(r=>r.id===selected)??DEFAULT_ROOM;const starts=date?atTime(date,start):0,ends=starts+duration*60000;
  const [review,setReview]=useState(false);
@@ -55,15 +59,16 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
    setInviteOpen(false);setInviteMode(false);setInviteError('');setError('');
  }
  function browse(target:string){
-   if(success){cleanDraft();if(target!=='mine'){setStart(-1);setDate(today);}}
+   if(success){cleanDraft();if(target!=='mine')applySlot();}
    setToast('');setView(target);setReview(false);setInviteMode(false);setError('');toTop();
  }
  function returnToFind(){
+   if(success&&!demo&&started(success)){browse('find');return;}
    if(success){edit(success);setInvitees(invitees);setInviteDraft(inviteDraft);setInviteOpen(!!(invitees.length||inviteDraft));}
    setView(origin);setReview(false);setError('');toTop();
  }
  function beginReview(id=selected,m?:number){
-   if(!user){window.location.assign('/signin');return;}
+   if(needsSignIn){window.location.assign('/signin');return;}
    if(view!=='mine')setOrigin(view);
    if(m!==undefined){setStart(m);setTimeDraft(null);}
    setSelected(id);setExplicitChoice(true);setReview(true);setView('book');setError('');toTop();
@@ -78,8 +83,7 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
    }
  },[attempt,error]);
  function clearAll(){
-   resetFilters();setShowAllRooms(true);setDate(today);setTimeDraft(null);setDateDraft(null);
-   setStart(-1);setDuration(30);change();
+   resetFilters();setShowAllRooms(true);applySlot();setDuration(30);change();
  }
  function startInvite(){
    if(!success)return;
@@ -99,7 +103,7 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
    finally{setBusy(false);}
  }
  function summaryFor(r:Room){
-   if(unknown)return user?'Reconnect to check':'';
+   if(unknown)return offline&&!needsSignIn?'Reconnect to check':'';
    const held=conflicts(r);
    if(timingProblem)return 'Check time';
    if(!held.length)return freeUntil(r);
@@ -119,7 +123,18 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
    return <span className={'status '+(free?'green':'')}>{free?<CheckCircle2 size={14}/>:<Clock3 size={14}/>}{label}</span>;
  }
 
- useEffect(()=>{const n=demo?demoTime():Date.now();if(demo)demoChanges.current=readDemoChanges(dayOf(n));setNow(n);const m=Math.ceil((minuteOf(n)+1)/15)*15;setDate(dayOf(n+(m>1110?86400000:0)));setStart(m>1110?540:minuteOf(n)<480?480:-1);try{setFavs(JSON.parse(localStorage.getItem('hyphenate-floor9-favorites')||'[]'));}catch{}if(demo)return;const timer=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(timer);},[demo]);
+ useEffect(()=>{const n=demo?demoTime():Date.now();if(demo)demoChanges.current=readDemoChanges(dayOf(n));setNow(n);applySlot(defaultSlot(n));try{setFavs(JSON.parse(localStorage.getItem('hyphenate-floor9-favorites')||'[]'));}catch{}if(demo)return;const timer=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(timer);},[demo]);
+ // A phone can bring the app back hours later. Move an unused time that has passed to one that can be booked.
+ useEffect(()=>{
+   if(demo)return;
+   const resume=()=>{
+     if(document.visibilityState!=='visible'||!date)return;
+     const n=Date.now();setNow(n);
+     const passed=date<dayOf(n)||(rawStart===-1?defaultSlot(n).start!==-1:atTime(date,rawStart)<n-60000);
+     if(passed&&!review&&!success)applySlot(defaultSlot(n));
+   };
+   document.addEventListener('visibilitychange',resume);return()=>document.removeEventListener('visibilitychange',resume);
+ },[demo,date,rawStart,review,success]);
  async function refresh(){if(!date)return;if(demo){setBookings(demoSchedule(date,dayOf(demoTime()),demoChanges.current));setLoading(false);setSyncError('');return;}const seq=++requestSeq.current;if(!user||offline){setLoading(false);return;}try{const res=await fetch('/api/bookings?day='+date,{cache:'no-store'});if(res.status===401)setExpired(true);const data:any=await res.json();if(!res.ok)throw new Error(data.error||'Could not refresh availability.');if(seq!==requestSeq.current)return;setBookings(data.bookings);setExpired(false);setSyncError('');}catch(e){if(seq===requestSeq.current)setSyncError(e instanceof Error&&!(e instanceof TypeError||e instanceof SyntaxError)?e.message:'Could not refresh availability.');}finally{if(seq===requestSeq.current)setLoading(false);}}
  useEffect(()=>{if(rawStart===-1&&date&&date!==dayOf(now))setStart(540);setLoading(true);refresh();const timer=setInterval(refresh,15000);const focus=()=>refresh();window.addEventListener('focus',focus);return()=>{clearInterval(timer);window.removeEventListener('focus',focus);requestSeq.current++;};},[date,user?.id,offline]);
  useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(''),4500);return()=>clearTimeout(t);},[toast]);
@@ -150,7 +165,8 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
    if(id||booking){setShowAllRooms(true);setKind('All');setShape('any');setQuery('');setFavOnly(false);}
    if(id&&ROOMS.some(r=>r.id===id)){setExplicitChoice(true);setSelected(id);}
    if(booking){
-     setDate(dayOf(booking.start));setStart(minuteOf(booking.start));setDuration((booking.end-booking.start)/60000);
+     const running=!demo&&started(booking);
+     setDate(dayOf(booking.start));setStart(running?-1:minuteOf(booking.start));setDuration(running?15:(booking.end-booking.start)/60000);
      setPeople(booking.people);setEditId(null);setTitle('');setInvitees([]);setInviteDraft('');setInviteOpen(false);
    }
    setToast('');setReview(false);change();setView('map');
@@ -173,14 +189,15 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
  function edit(b:Booking){setDate(dayOf(b.start));setStart(minuteOf(b.start));setDuration((b.end-b.start)/60000);setSelected(ROOMS.some(r=>r.id===b.room)?b.room:DEFAULT_ROOM.id);resetFilters();setExplicitChoice(true);setPeople(b.people);setTitle(b.title);setInvitees(b.invitees||[]);setInviteDraft('');setInviteError('');setInviteOpen(!!b.invitees?.length);setEditId(b.id);setView('book');setOrigin('find');setDateDraft(null);setTimeDraft(null);setShowAllRooms(true);setReview(true);setInviteMode(false);change();toTop();}
  function resetFilters(){setExplicitChoice(false);setKind('All');setPeople(1);setShape('any');setQuery('');setFavOnly(false);}
  const filterCount=Number(shape!=='any');
- const dateMove=(n:number)=>{const next=addDay(date,n);if(next>=dayOf(now)&&next<=addDay(dayOf(now),30)){setDateDraft(null);setDate(next);change();}};
+ const pickDate=(d:string)=>{setDate(d);if(d===slot.date&&atTime(d,start)<now-60000)setStart(slot.start);};
+ const dateMove=(n:number)=>{const next=addDay(date,n);if(next>=dayOf(now)&&next<=addDay(dayOf(now),30)){setDateDraft(null);pickDate(next);change();}};
  const done=!!success;
  const step=done?3:review?2:1;
  const inFlow=review||done;
  const guestCount=invitees.length;
  const chips:[string,()=>void][]=[];
- if(date!==today||dateDraft!==null)chips.push([dateDraft!==null?'Date':dateLabel(date,true),()=>{setDate(today);setDateDraft(null);if(start<minuteOf(now))setStart(-1);}]);
- if(start!==(date===today?minuteOf(now):540)||timeDraft!==null)chips.push([timeDraft!==null?'Time':clock(start),()=>{setStart(date===today?-1:540);setTimeDraft(null);}]);
+ if(date!==slot.date||dateDraft!==null)chips.push([dateDraft!==null?'Date':dateLabel(date,true),()=>{pickDate(slot.date);setDateDraft(null);}]);
+ if(start!==(date!==slot.date?540:slot.start===-1?minuteOf(now):slot.start)||timeDraft!==null)chips.push([timeDraft!==null?'Time':clock(start),()=>{setStart(date===slot.date?slot.start:540);setTimeDraft(null);}]);
  if(duration!==30)chips.push([duration+' min',()=>setDuration(30)]);
  if(people>1)chips.push([people+' seats',()=>setPeople(1)]);
  if(kind!=='All')chips.push([kind,()=>setKind('All')]);
@@ -190,13 +207,14 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
  if(!showAllRooms)chips.push(['Available only',()=>setShowAllRooms(true)]);
  const blocked=!!timingProblem||!!syncError||!roomFree||!valid||personalConflict||loading||offline;
  const resultText=loading?'Checking availability…':timingProblem?'Check your time':!filtered.length?'No matching rooms':unknown?filtered.length+(filtered.length===1?' space':' spaces'):available.length+' of '+filtered.length+' available';
- const currentTime=clock(start)+'–'+clock(start+duration)+' ET';
+ // A confirmed booking keeps its own time while the clock moves on.
+ const currentTime=(success?clock(minuteOf(success.start))+'–'+clock(minuteOf(success.end)):clock(start)+'–'+clock(start+duration))+' ET';
  const attendees=people+' in person'+(guestCount?' · '+guestCount+(guestCount===1?' invitee':' invitees'):'');
  const controls=()=> <section className="search-bar" aria-label="Meeting details">
    <label><span><CalendarDays size={14}/>Date</span>
      <input id="meeting-date" type="date" value={dateDraft??date} min={today} max={addDay(today,30)} required
        aria-invalid={!!dateError} aria-describedby={dateError?'date-error':undefined}
-       onChange={e=>{const v=e.target.value;setDateDraft(v?null:'');if(v)setDate(v);change();}}/>
+       onChange={e=>{const v=e.target.value;setDateDraft(v?null:'');if(v)pickDate(v);change();}}/>
    </label>
    <label><span><Clock3 size={14}/>Start · ET</span>
      <input id="meeting-start" type="time" min="08:00" max="18:45" step="900" value={timeDraft??asTime(start)} required
@@ -270,7 +288,7 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
        aria-current={step===i+1?'step':undefined} disabled={i+1>step&&!(i===1&&!noMatch&&view!=='mine')}
        onClick={()=>{
          if(i===0){if(inFlow)returnToFind();else browse('find');}
-         if(i===1){if(success){edit(success);setInvitees(invitees);setInviteDraft(inviteDraft);setInviteOpen(!!(invitees.length||inviteDraft));}else if(!review)beginReview();else toTop();}
+         if(i===1){if(success&&!demo&&started(success))setInviteMode(false);else if(success){edit(success);setInvitees(invitees);setInviteDraft(inviteDraft);setInviteOpen(!!(invitees.length||inviteDraft));}else if(!review)beginReview();else toTop();}
          if(i===2&&success&&!inviteMode)startInvite();
        }}>
        <span>{step>i+1?<Check size={15}/>:i+1}</span>{name}
@@ -310,7 +328,7 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
             <div className="receipt-links">
               <button onClick={()=>openPlan(room.id,success)}><MapIcon size={17}/>Show on map</button>
               <button onClick={()=>exportCalendar(success,demo)}><CalendarDays size={17}/>Add to calendar (.ics)</button>
-              <button onClick={()=>edit(success)}><SlidersHorizontal size={17}/>Edit booking</button>
+              {(demo||!started(success))&&<button onClick={()=>edit(success)}><SlidersHorizontal size={17}/>Edit booking</button>}
               <button onClick={()=>{setPendingCancel(success);setDialog('cancel');}}><X size={17}/>Cancel booking</button>
             </div>
             <p className="receipt-help">{demo?'The calendar file is a personal demo copy. It won’t send invitations or sync changes.':'The calendar file is a personal copy. It won’t send invitations or sync changes.'}</p>
@@ -345,7 +363,7 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
    </section>:<>
 
 <section className="page-intro"><div><div className="eyebrow">NEW YORK · FLOOR 9</div><h1 ref={heading} tabIndex={-1}>{view==='mine'?'My bookings':view==='map'?'Floor '+FLOOR:view==='rooms'?'Room directory':'Find your space.'}</h1><p>{view==='mine'?'Your upcoming reservations, all in one place.':view==='map'?'Choose a space on the map to see details and book.':view==='rooms'?<>Floor {FLOOR} · {ROOMS.filter(r=>!r.isPod&&r.layout!=='lounge').length} meeting rooms, {ROOMS.filter(r=>r.isPod).length} pods and {ROOMS.filter(r=>r.layout==='lounge').length} lounges</>:'Choose a time and a room. We’ll show the smallest fit first.'}</p></div>{view==='rooms'&&<button className="secondary room-stories-link" onClick={()=>setDialog('bridges')}><Info size={15}/>About the room names</button>}<div className="date-switch"><button aria-label="Previous day" disabled={!date||date<=dayOf(now)} onClick={()=>dateMove(-1)}><ChevronLeft size={16}/></button><span><CalendarDays size={16}/>{date?dateLabel(date,true):'Loading…'}</span><button aria-label="Next day" disabled={!!date&&date>=addDay(dayOf(now),30)} onClick={()=>dateMove(1)}><ChevronRight size={16}/></button></div></section>
-  {view==='mine'?<section className="my-bookings">{mine.length===0?<div className="empty-state"><CalendarCheck size={36}/><h2>Your calendar has breathing room.</h2><p>When you book a room, you’ll find it here.</p><button className="primary" onClick={()=>browse('find')}>Find a room <ArrowRight size={16}/></button></div>:mine.map(b=>{const r=roomById(b.room);const inProgress=b.start<=now;return <article className="booking-card" key={b.id}><div className="booking-date"><strong>{new Date(b.start).toLocaleDateString('en-US',{timeZone:TZ,day:'2-digit'})}</strong><span>{new Date(b.start).toLocaleDateString('en-US',{timeZone:TZ,month:'short'})}</span></div><div className="booking-info"><div className="booking-top"><h2>{b.title}</h2><span className={'status '+(b.checked?'green':'')}>{b.checked?'Checked in':inProgress?'Check in now':'Upcoming'}</span></div><p><strong>{r.name}</strong> · Floor {r.floor} · {clock(minuteOf(b.start))}–{clock(minuteOf(b.end))} ET</p><button aria-label={'Show on map · '+r.name+' · '+clock(minuteOf(b.start))} className="plan-link" onClick={()=>openPlan(r.id,b)}><MapIcon size={14}/>Show on map</button>{(b.invitees?.length||0)>0&&<button className="invitee-summary" aria-label={b.invitees!.length+' invitees for '+b.title+' in '+r.name} onClick={()=>reviewInvitation(b)}><Users size={13}/>{b.invitees!.length} invitee{b.invitees!.length===1?'':'s'}<ArrowUpRight size={12}/></button>}<small>{b.checked?'Enjoy your space. Release it if you finish early.':`Check in by ${clock(minuteOf(b.start)+10)} to keep this room.`}</small></div><div className="booking-actions">{(b.invitees?.length||0)>0&&<button className="secondary" aria-label={'Invitation for '+b.title+' in '+r.name} onClick={()=>reviewInvitation(b)}><Mail size={14}/>Invitation</button>}{!b.checked&&b.start<=now+300000&&<button className="primary compact" disabled={busy||offline} aria-label={'Check in to '+r.name} onClick={()=>action(b,'checkin')}>Check in</button>}{b.checked&&inProgress?<button className="secondary" disabled={busy||offline} aria-label={'Finish early in '+r.name} onClick={()=>action(b,'release')}>Finish early</button>:b.start>now&&<button className="secondary" aria-label={'Edit '+b.title+' in '+r.name} onClick={()=>edit(b)}>Edit</button>}{!demo&&<button className="icon-button" aria-label={`Download ${b.title} calendar event`} onClick={()=>exportCalendar(b,demo)}><ArrowDownToLine size={17}/></button>}<button aria-label={'Cancel '+b.title+' in '+r.name} className="text-button" onClick={()=>{setPendingCancel(b);setDialog('cancel');}}>Cancel</button></div></article>})}</section>:<>
+  {view==='mine'?<section className="my-bookings">{mine.length===0&&unknown?<div className="empty-state"><CalendarCheck size={36}/><h2>{needsSignIn?'Sign in to see your bookings.':'We can’t load your bookings right now.'}</h2><p>{needsSignIn?'Your upcoming reservations will appear here.':'They’ll appear here once Rooms reconnects.'}</p>{needsSignIn&&<a className="primary" href="/signin">Sign in <ArrowRight size={16}/></a>}</div>:mine.length===0?<div className="empty-state"><CalendarCheck size={36}/><h2>Your calendar has breathing room.</h2><p>When you book a room, you’ll find it here.</p><button className="primary" onClick={()=>browse('find')}>Find a room <ArrowRight size={16}/></button></div>:mine.map(b=>{const r=roomById(b.room),listed=ROOMS.some(x=>x.id===b.room);const inProgress=b.start<=now;return <article className="booking-card" key={b.id}><div className="booking-date"><strong>{new Date(b.start).toLocaleDateString('en-US',{timeZone:TZ,day:'2-digit'})}</strong><span>{new Date(b.start).toLocaleDateString('en-US',{timeZone:TZ,month:'short'})}</span></div><div className="booking-info"><div className="booking-top"><h2>{b.title}</h2><span className={'status '+(b.checked?'green':'')}>{b.checked?'Checked in':inProgress?'Check in now':'Upcoming'}</span></div><p><strong>{r.name}</strong> · {listed?'Floor '+r.floor:'No longer listed'} · {clock(minuteOf(b.start))}–{clock(minuteOf(b.end))} ET</p>{listed&&<button aria-label={'Show on map · '+r.name+' · '+clock(minuteOf(b.start))} className="plan-link" onClick={()=>openPlan(r.id,b)}><MapIcon size={14}/>Show on map</button>}{(b.invitees?.length||0)>0&&<button className="invitee-summary" aria-label={b.invitees!.length+' invitees for '+b.title+' in '+r.name} onClick={()=>reviewInvitation(b)}><Users size={13}/>{b.invitees!.length} invitee{b.invitees!.length===1?'':'s'}<ArrowUpRight size={12}/></button>}<small>{b.checked?'Enjoy your space. Release it if you finish early.':`Check in by ${clock(minuteOf(b.start)+10)} to keep this room.`}</small></div><div className="booking-actions">{(b.invitees?.length||0)>0&&<button className="secondary" aria-label={'Invitation for '+b.title+' in '+r.name} onClick={()=>reviewInvitation(b)}><Mail size={14}/>Invitation</button>}{!b.checked&&b.start<=now+300000&&<button className="primary compact" disabled={busy||offline} aria-label={'Check in to '+r.name} onClick={()=>action(b,'checkin')}>Check in</button>}{b.checked&&inProgress?<button className="secondary" disabled={busy||offline} aria-label={'Finish early in '+r.name} onClick={()=>action(b,'release')}>Finish early</button>:listed&&b.start>now&&<button className="secondary" aria-label={'Edit '+b.title+' in '+r.name} onClick={()=>edit(b)}>Edit</button>}{!demo&&<button className="icon-button" aria-label={`Download ${b.title} calendar event`} onClick={()=>exportCalendar(b,demo)}><ArrowDownToLine size={17}/></button>}<button aria-label={'Cancel '+b.title+' in '+r.name} className="text-button" onClick={()=>{setPendingCancel(b);setDialog('cancel');}}>Cancel</button></div></article>})}</section>:<>
   {controls()}{problems}
   <div className="filter-strip">
     <strong role="status" aria-live="polite" aria-atomic="true">{resultText}</strong>
@@ -369,12 +387,12 @@ export default function RoomsApp({user: signedInUser,demo=false,signOut}:{user:U
     </div>
     {roomInfo}
     <div className="summary-action"><button className="primary" onClick={()=>beginReview()} disabled={loading||!!timingProblem}>
-      {!user?'Sign in to book':blocked?'Review availability':editId?'Review changes':'Continue to booking'} <ArrowRight size={16}/></button></div>
+      {needsSignIn?'Sign in to book':blocked?'Review availability':editId?'Review changes':'Continue to booking'} <ArrowRight size={16}/></button></div>
   </aside>}
   </div>
   {!noMatch&&<button className="mobile-booking-bar" onClick={()=>beginReview()} disabled={!!timingProblem||loading}>
     <span><strong>{room.name}</strong><small>{dateLabel(date,true)} · {currentTime}</small><small>{attendees}</small></span>
-    <span>{!user?'Sign in to book':blocked?'Review':editId?'Edit':'Continue'} <ArrowRight size={17}/></span>
+    <span>{needsSignIn?'Sign in to book':blocked?'Review':editId?'Edit':'Continue'} <ArrowRight size={17}/></span>
   </button>}
   </>}</>}
 

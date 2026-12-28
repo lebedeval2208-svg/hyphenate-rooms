@@ -20,3 +20,10 @@
 .signin-bar{font-size:.86rem;color:#6b4a33}
 .signin-bar a{min-height:44px}
 .mobile-booking-bar:disabled{opacity:1;background:#b9a5a0;color:#fff}
+@media(min-width:721px) and (max-width:1050px){
+ .sidebar{width:calc(182px + env(safe-area-inset-left));padding-left:calc(14px + env(safe-area-inset-left))}
+ .main-shell{margin-left:calc(182px + env(safe-area-inset-left))}
+ .topbar,main{padding-right:max(18px,env(safe-area-inset-right))}
+ .mobile-booking-bar{left:calc(200px + env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom))}
+ .review-view .flow-actions{left:calc(182px + env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}

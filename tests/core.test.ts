@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { atTime, dayOf, minuteOf } from '../app/rooms';
 import { normalizeInvitees, parseInvitees, googleCalendarUrl } from '../app/invitees';
+import { defaultSlot } from '../app/availability';
 import { allowedAccount } from '../lib/access';
 
 test('New York stays at 9 AM through winter, summer, and DST changes', () => {
@@ -38,4 +39,12 @@ test('access fails closed and uses the verified Workspace claim', () => {
     if(oldEmails===undefined)delete process.env.ALLOWED_EMAILS;else process.env.ALLOWED_EMAILS=oldEmails;
     if(oldDomains===undefined)delete process.env.ALLOWED_GOOGLE_DOMAINS;else process.env.ALLOWED_GOOGLE_DOMAINS=oldDomains;
   }
+});
+test('the default time is always bookable', () => {
+  const at=(m:number)=>defaultSlot(atTime('2026-11-02',m));
+  assert.deepEqual(at(470),{date:'2026-11-02',start:480});
+  assert.deepEqual(at(607),{date:'2026-11-02',start:-1});
+  assert.deepEqual(at(1109),{date:'2026-11-02',start:-1});
+  assert.deepEqual(at(1115),{date:'2026-11-03',start:540});
+  assert.deepEqual(at(1400),{date:'2026-11-03',start:540});
 });

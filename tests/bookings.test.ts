@@ -67,6 +67,22 @@ test('real PostgreSQL booking lifecycle and concurrent requests', async () => {
     const replacement=await write(other,nowSlot,false,start+900000);
     assert.ok(replacement.id);
     await assert.rejects(write(user,{id:missed.id,action:'checkin'},true,start+900000),e=>e instanceof BookingError&&e.status===409);
+    // A started booking can still change its guests, but not its time.
+    const running={...nowSlot,id:replacement.id,action:'edit',title:'Renamed',invitees:['new@example.com']};
+    const renamed=await write(other,running,true,nowSlot.start+300000);
+    assert.equal(renamed.checked,1);
+    assert.deepEqual(renamed.invitees,['new@example.com']);
+    await assert.rejects(write(other,{...running,end:running.end+900000},true,nowSlot.start+300000),e=>e instanceof BookingError&&e.status===400);
+    await assert.rejects(write(user,running,true,nowSlot.start+300000),e=>e instanceof BookingError&&e.status===404);
+    // Editing details after an early check-in keeps the check-in.
+    const later={...slot,room:'tower',start:start+7200000,end:start+9000000};
+    const early=await write(user,later);
+    await write(user,{id:early.id,action:'checkin'},true,later.start-240000);
+    assert.equal((await write(user,{...later,id:early.id,action:'edit',title:'New title',people:3},true,later.start-240000)).checked,1);
+    // A slow request for "now" is accepted; an older start is not.
+    const tick=start+14400000+420000;
+    await assert.rejects(write(user,{...slot,room:'rialto',start:tick,end:tick+900000},false,tick+130000),e=>e instanceof BookingError&&e.status===400);
+    assert.equal((await write(user,{...slot,room:'rialto',start:tick,end:tick+900000},false,tick+90000)).checked,1);
   } finally {
     if(started)await pg.stop();
     if(previous===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=previous;

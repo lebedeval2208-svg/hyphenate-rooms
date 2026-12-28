@@ -1,7 +1,7 @@
 import { ROOMS, Booking, atTime, dayOf, addDay, minuteOf, active } from './rooms';
 import { normalizeInvitees } from './invitees';
 
-export const DEMO_STORAGE_KEY = 'hyphenate-demo-v1';
+export const DEMO_STORAGE_KEY = 'hyphenate-demo-floor9-v1';
 export const DEMO_USER = {id:'demo-visitor',name:'Your workspace'};
 export function demoTime(realNow = Date.now()) {
   let day = dayOf(realNow);
@@ -9,12 +9,12 @@ export function demoTime(realNow = Date.now()) {
   return atTime(day,615);
 }
 export function demoSchedule(day:string, anchorDay:string, changes:Booking[] = []):Booking[] {
-  const slots = [[540,600],[540,600],[570,630],[600,660],[585,630],[615,675],[600,630],[660,705],[570,660],[600,645],[630,675],[540,600],[615,660],[660,720],[600,690],[570,615],[630,720],[540,600]];
-  const samples:Booking[] = ROOMS.flatMap((r,i)=>[slots[i],[780+(i%4)*30,810+(i%4)*30]].map(([start,end],j)=>({
+  const slots = [[540,600],[600,660],[660,705],[585,630],[540,600],[645,705],[540,600],[660,720],[570,630],[540,600],[675,720]];
+  const samples:Booking[] = ROOMS.flatMap((r,i)=>[slots[i % slots.length],[780+(i%4)*30,810+(i%4)*30]].map(([start,end],j)=>({
     id:`sample-${day}-${r.id}-${j}`,room:r.id,name:'Sample colleague',title:'Reserved',start:atTime(day,start),end:atTime(day,end),people:Math.min(3,r.capacity),checked:1,status:'active',mine:false,
   })));
-  samples.push({id:`sample-${day}-nook-next`,room:'nook',name:'Sample colleague',title:'Reserved',start:atTime(day,690),end:atTime(day,735),people:1,checked:1,status:'active',mine:false});
-  samples.push({id:`demo-personal-${anchorDay}`,room:'grove',name:'You',title:'Product check-in',start:atTime(anchorDay,900),end:atTime(anchorDay,930),people:4,checked:0,status:'active',mine:true,invitees:['alex@example.com','sam@example.com']});
+  samples.push({id:`sample-${day}-infinity-next`,room:'infinity',name:'Sample colleague',title:'Reserved',start:atTime(day,690),end:atTime(day,735),people:1,checked:1,status:'active',mine:false});
+  samples.push({id:`demo-personal-${anchorDay}`,room:'akashi-kaikyo',name:'You',title:'Product check-in',start:atTime(anchorDay,900),end:atTime(anchorDay,930),people:4,checked:0,status:'active',mine:true,invitees:['alex@example.com','sam@example.com']});
   const changed=new Set(changes.map(b=>b.id));
   return [...samples.filter(b=>!changed.has(b.id)),...changes];
 }

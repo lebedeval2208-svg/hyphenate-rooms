@@ -142,6 +142,8 @@ const inventory:Space[] = [
   }
 ];
 export const ROOMS:Room[] = inventory.map(r=>({...r,floor:FLOOR,type:spaceTypes[r.layout],isPod:r.layout==='single'||r.layout==='duo'}));
+// Bookings can outlive a room's place in the list above.
+export function roomById(id:string):Room{return ROOMS.find(r=>r.id===id)??{...ROOMS[0],id,name:id,zone:'Room no longer listed'};}
 export const MAX_SEATS = Math.max(...ROOMS.map(r=>r.capacity));
 export const DEFAULT_ROOM = ROOMS.find(r=>r.layout==='single') ?? ROOMS[0];
 export const TZ='America/New_York';

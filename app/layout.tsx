@@ -1,6 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./journey.css";
+import "./phone.css";
+import RegisterServiceWorker from "./pwa";
 
 export const metadata: Metadata = {
   title: "Rooms — Hyphenate",
@@ -8,7 +10,16 @@ export const metadata: Metadata = {
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
+    apple: "/icons/apple-touch-icon.png",
   },
+  appleWebApp: { capable: true, title: "Rooms", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+};
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#fcfbf8",
 };
 
 export default function RootLayout({
@@ -18,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">{children}<RegisterServiceWorker /></body>
     </html>
   );
 }

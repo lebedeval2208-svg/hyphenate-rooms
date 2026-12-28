@@ -42,12 +42,12 @@ function Landmarks(){
 type Props={
   selected:string; people:number; loading:boolean; validTime:boolean;
   fits:(r:Room)=>boolean; conflicts:(r:Room)=>Booking[]; choose:(id:string)=>void;
-  clear:()=>void; filtered:boolean; time:string;
+  clear:()=>void; filtered:boolean; time:string; unknown?:string;
 };
-export default function FloorPlan({selected,people,loading,validTime,fits,conflicts,choose,clear,filtered,time}:Props){
+export default function FloorPlan({selected,people,loading,validTime,fits,conflicts,choose,clear,filtered,time,unknown}:Props){
   const spaces=ROOMS.map((room,i)=>{
     const bookings=conflicts(room);
-    const status=room.capacity<people?'Too small':!fits(room)?'Filtered':loading?'Checking':!validTime?'Outside hours':
+    const status=room.capacity<people?'Too small':!fits(room)?'Filtered':loading?'Checking':unknown?unknown:!validTime?'Outside hours':
       bookings.some(b=>b.mine)?'Yours':bookings.length?'Reserved':'Available';
     const [x,y,w,h]=footprints[room.id];
     const position={left:x+'%',top:y+'%',width:w+'%',height:h+'%'};
